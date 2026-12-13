@@ -11,7 +11,7 @@ Repository: `https://github.com/Roshan1401/incubyte-event-ticket-booking`
 | **Test Report (`backend/test-report.txt`)** | `PASS` | Exact verbatim Vitest output (`npx vitest run --reporter=verbose --silent`: 7 files, 119 passed, 0 failed, 0 skipped) using mocked Prisma; clearly distinguishes mocked tests from live PostgreSQL verification. |
 | **Final Audit Report (`FINAL_AUDIT_REPORT.md`)** | `PASS` | Complete code, business-logic, security, build, and deliverable audit saved in `FINAL_AUDIT_REPORT.md`. |
 | **Git Commits** | `PASS` | Verified no `.env`, `node_modules/`, or secrets are tracked; clean commit history with `Co-authored-by:` attribution. |
-| **Public GitHub Repository** | `PENDING` | Target remote `https://github.com/Roshan1401/incubyte-event-ticket-booking.git` (`main` branch). Verified after push. |
+| **Public GitHub Repository** | `PASS` | Public repository verified at `https://github.com/Roshan1401/incubyte-event-ticket-booking` (`main` branch). |
 | **Live PostgreSQL DB-Writing E2E** | `NOT VERIFIED` | Read-only `/api/health` and `/api/events` probe passed (`5` seeded events); automated live DB-writing tests not run without explicit approval. |
 
 ---
