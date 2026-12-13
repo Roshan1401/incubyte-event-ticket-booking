@@ -1,3 +1,10 @@
+import {
+  asRecord,
+  isNonEmptyString,
+  type ValidationErrors,
+  type ValidationResult,
+} from "./validation.js";
+
 export interface RegisterInput {
   name: string;
   email: string;
@@ -9,12 +16,6 @@ export interface LoginInput {
   password: string;
 }
 
-export type ValidationErrors = Record<string, string>;
-
-export type ValidationResult<T> =
-  | { success: true; data: T }
-  | { success: false; errors: ValidationErrors };
-
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MIN_NAME_LENGTH = 2;
 const MAX_NAME_LENGTH = 100;
@@ -23,16 +24,6 @@ const MAX_PASSWORD_LENGTH = 72; // bcrypt only considers the first 72 bytes
 
 export const PASSWORD_POLICY =
   "Password must be 8-72 characters long and include at least one letter and one number";
-
-function asRecord(body: unknown): Record<string, unknown> {
-  return typeof body === "object" && body !== null
-    ? (body as Record<string, unknown>)
-    : {};
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0;
-}
 
 export function validateRegistration(
   body: unknown,

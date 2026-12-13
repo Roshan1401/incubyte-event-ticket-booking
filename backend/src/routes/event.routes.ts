@@ -1,19 +1,29 @@
 import { Router } from "express";
-import { AppError } from "../errors/app-error.js";
+import {
+  addSeats,
+  createEvent,
+  deleteEvent,
+  listEvents,
+  searchEvents,
+  updateEvent,
+} from "../controllers/event.controller.js";
+import { bookEventHandler } from "../controllers/booking.controller.js";
 import { authenticate } from "../middleware/auth.middleware.js";
 import { requireAdmin } from "../middleware/require-admin.middleware.js";
 
-// Event management business logic belongs to a later roadmap stage. These
-// placeholders exist only so the admin authorization chain can be exercised.
-function notImplemented(): never {
-  throw new AppError(501, "Event management is not implemented yet");
-}
-
 const eventRouter = Router();
 
-eventRouter.post("/", authenticate, requireAdmin, notImplemented);
-eventRouter.put("/:id", authenticate, requireAdmin, notImplemented);
-eventRouter.delete("/:id", authenticate, requireAdmin, notImplemented);
-eventRouter.post("/:id/add-seats", authenticate, requireAdmin, notImplemented);
+// Public discovery. /search is registered before any dynamic segment.
+eventRouter.get("/", listEvents);
+eventRouter.get("/search", searchEvents);
+
+// Admin event management.
+eventRouter.post("/", authenticate, requireAdmin, createEvent);
+eventRouter.put("/:id", authenticate, requireAdmin, updateEvent);
+eventRouter.delete("/:id", authenticate, requireAdmin, deleteEvent);
+eventRouter.post("/:id/add-seats", authenticate, requireAdmin, addSeats);
+
+// Any authenticated user can book.
+eventRouter.post("/:id/book", authenticate, bookEventHandler);
 
 export default eventRouter;
