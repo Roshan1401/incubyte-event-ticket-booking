@@ -1,8 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -10,4 +8,60 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  // The connection URL is supplied at runtime via prisma7.config.ts from the
+  // DATABASE_URL environment variable (loaded from .env). Keeping the URL out of
+  // this file avoids committing credentials.
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String
+  email      String    @unique
+  passwordHash String
+  role       UserRole  @default(USER)
+  createdAt  DateTime  @default(now())
+  bookings   Booking[]
+}
+
+model Event {
+  id            String     @id @default(uuid()) @db.Uuid
+  eventCode     String     @unique
+  name          String
+  venue         String
+  category      String
+  startsAt      DateTime
+  ticketPrice   Decimal    @db.Decimal(10, 2)
+  availableSeats Int
+  bookings      Booking[]
+
+  // Useful for listing upcoming events and browsing by category.
+  @@index([startsAt])
+  @@index([category])
+}
+
+model Booking {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String      @db.Uuid
+  eventId   String      @db.Uuid
+  tickets   Int
+  totalPrice Decimal    @db.Decimal(10, 2)
+  bookedAt  DateTime    @default(now())
+  status    BookingStatus @default(CONFIRMED)
+  user      User        @relation(fields: [userId], references: [id])
+  event     Event       @relation(fields: [eventId], references: [id])
+
+  // Support lookups of a user's bookings and an event's bookings. Foreign keys
+  // are not automatically indexed by PostgreSQL, so these are intentional.
+  @@index([userId])
+  @@index([eventId])
 }
