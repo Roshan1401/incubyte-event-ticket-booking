@@ -1,21 +1,26 @@
 import express from "express";
 import cors from "cors";
+import healthRouter from "./routes/health.routes.js";
+import { notFoundHandler } from "./middleware/not-found.middleware.js";
+import { errorHandler } from "./middleware/error.middleware.js";
 
-const app = express();
+export function createApp() {
+  const app = express();
 
-app.use(
-  cors({
-    origin: "http://localhost:5173",
-  }),
-);
+  const frontendOrigin = process.env.FRONTEND_ORIGIN ?? "http://localhost:5173";
+  app.use(cors({ origin: frontendOrigin }));
 
-app.use(express.json());
+  app.use(express.json());
 
-app.get("/api/health", (_req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Server is running",
-  });
-});
+  app.use("/api", healthRouter);
+
+  // Order matters: unmatched routes become 404s, then every error funnels here.
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
+
+const app = createApp();
 
 export default app;
