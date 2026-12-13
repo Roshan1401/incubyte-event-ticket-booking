@@ -4,6 +4,11 @@ export interface RegisterInput {
   password: string;
 }
 
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
 export type ValidationErrors = Record<string, string>;
 
 export type ValidationResult<T> =
@@ -69,4 +74,32 @@ export function validateRegistration(
   }
 
   return { success: true, data: { name, email, password } };
+}
+
+export function validateLogin(
+  body: unknown,
+): ValidationResult<LoginInput> {
+  const input = asRecord(body);
+  const errors: ValidationErrors = {};
+
+  const email = isNonEmptyString(input.email)
+    ? input.email.trim().toLowerCase()
+    : "";
+  const password = isNonEmptyString(input.password) ? input.password : "";
+
+  if (!email) {
+    errors.email = "Email is required";
+  } else if (email.length > 254 || !EMAIL_PATTERN.test(email)) {
+    errors.email = "Email must be a valid email address";
+  }
+
+  if (!password) {
+    errors.password = "Password is required";
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { success: false, errors };
+  }
+
+  return { success: true, data: { email, password } };
 }

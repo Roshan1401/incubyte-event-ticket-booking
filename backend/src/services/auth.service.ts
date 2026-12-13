@@ -1,7 +1,11 @@
-import { hash } from "bcryptjs";
+import { compare, hash } from "bcryptjs";
 import { getPrisma } from "../config/prisma.js";
 import { AppError } from "../errors/app-error.js";
-import type { RegisterInput } from "../validators/auth.validator.js";
+import type { UserRole } from "../generated/prisma/enums.js";
+import type {
+  LoginInput,
+  RegisterInput,
+} from "../validators/auth.validator.js";
 
 const SALT_ROUNDS = 10;
 
@@ -19,7 +23,7 @@ export interface PublicUser {
   id: string;
   name: string;
   email: string;
-  role: string;
+  role: UserRole;
   createdAt: Date;
 }
 
@@ -57,6 +61,36 @@ export async function registerUser(input: RegisterInput): Promise<PublicUser> {
     }
     throw error;
   }
+}
+
+export async function authenticateUser(
+  input: LoginInput,
+): Promise<PublicUser> {
+  const prisma = getPrisma();
+
+  const user = await prisma.user.findUnique({
+    where: { email: input.email },
+  });
+
+  // Same generic message for unknown email and wrong password so the endpoint
+  // cannot be used to discover which accounts exist.
+  if (!user) {
+    throw new AppError(401, "Invalid email or password");
+  }
+
+  const passwordMatches = await compare(input.password, user.passwordHash);
+
+  if (!passwordMatches) {
+    throw new AppError(401, "Invalid email or password");
+  }
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    createdAt: user.createdAt,
+  };
 }
 
 function isUniqueConstraintError(error: unknown): boolean {

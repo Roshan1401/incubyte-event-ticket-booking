@@ -12,7 +12,9 @@ Copy `.env.example` to `.env` and fill in local values. Never commit `.env`.
 | ---------------- | -------------------------------------------------------------- |
 | `PORT`           | HTTP port for the Express server (e.g. `5000`)                 |
 | `DATABASE_URL`   | PostgreSQL connection string for the `incubyte_db` database    |
-| `JWT_SECRET`     | Secret used to sign JWTs                                       |
+| `JWT_SECRET`     | Secret used to sign and verify JWTs                            |
+| `JWT_EXPIRES_IN` | Token lifetime understood by `jsonwebtoken` (default `1h`)     |
+| `FRONTEND_ORIGIN`| Allowed CORS origin for the frontend (default `http://localhost:5173`) |
 | `ADMIN_EMAIL`    | Email for the local development admin (seed only)              |
 | `ADMIN_PASSWORD` | Password for the local development admin (seed only)           |
 
@@ -90,3 +92,67 @@ These are local development credentials only — choose your own strong values.
 - Indexes: `Event.startsAt`, `Event.category`, `Booking.userId`,
   `Booking.eventId`. `User.email` and `Event.eventCode` are unique (their unique
   indexes are created by the unique constraints).
+
+## Level 3: Backend foundation and authentication
+
+### API endpoints
+
+| Method | Path                     | Access        | Purpose                                 |
+| ------ | ------------------------ | ------------- | --------------------------------------- |
+| GET    | `/api/health`            | Public        | Liveness check                          |
+| POST   | `/api/auth/register`     | Public        | Create a `USER` account                 |
+| POST   | `/api/auth/login`        | Public        | Exchange credentials for a JWT          |
+| GET    | `/api/auth/me`           | Authenticated | Return the identity from the token      |
+| POST   | `/api/events`            | Admin         | Placeholder — event management later    |
+| PUT    | `/api/events/:id`        | Admin         | Placeholder — event management later    |
+| DELETE | `/api/events/:id`        | Admin         | Placeholder — event management later    |
+| POST   | `/api/events/:id/add-seats` | Admin      | Placeholder — event management later    |
+
+All responses use a consistent shape:
+
+```jsonc
+// success
+{ "success": true, "data": { } }
+// error
+{ "success": false, "error": { "message": "…", "details": { } } }
+```
+
+### Registration rules
+
+- `name` and `email` are trimmed; the email is lowercased before storage.
+- Email must be valid; passwords must be 8–72 characters with at least one
+  letter and one digit.
+- Passwords are hashed with `bcryptjs` (10 rounds); plaintext is never stored.
+- Public registration always assigns `role: "USER"`; any client-supplied role is
+  ignored.
+- `passwordHash` is never selected into an API response.
+- Duplicate emails return `409`, including when two requests race (Prisma
+  `P2002` from the unique constraint is translated to the same 409).
+
+### JWT authentication
+
+- **Structure:** a standard `header.payload.signature` JWT signed with
+  `HS256`.
+- **Claims:** `sub` (user id) and `role` (`USER` | `ADMIN`), plus the standard
+  `iat`/`exp` timestamps. No other user data is embedded.
+- **Expiry:** taken from `JWT_EXPIRES_IN` (default `1h`), resolved by
+  `jsonwebtoken` (e.g. `15m`, `1h`, `7d`).
+- **Secret handling:** `JWT_SECRET` is read from the environment only, never
+  hardcoded. A missing secret fails on the first signing/verification attempt.
+- **Middleware:** `authenticate` reads the `Authorization: Bearer <token>`
+  header, verifies the signature and expiry, rejects missing/malformed/invalid/
+  expired tokens with `401`, and populates `req.user` with `{ id, role }`. The
+  identity is always derived from the verified token, never from the request
+  body. TypeScript sees `req.user` through
+  `src/types/express.d.ts`.
+
+### Role-based authorization
+
+`requireAdmin` runs **after** `authenticate` and checks `req.user.role`:
+
+- no/invalid token → `401`
+- valid token but role `USER` → `403`
+- role `ADMIN` → request proceeds
+
+Frontend UI state is never treated as security; the API enforces the role.
+
