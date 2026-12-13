@@ -1,9 +1,13 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import app from "../src/app.js";
 import { signAccessToken } from "../src/utils/jwt.js";
 
 process.env.JWT_SECRET = "test-secret-for-vitest";
+
+const FIXED_NOW = new Date("2027-01-15T12:00:00.000Z");
+const FUTURE_START = new Date("2027-01-18T12:00:00.000Z");
+const PAST_START = new Date("2027-01-15T11:00:00.000Z");
 
 const db = vi.hoisted(() => {
   const events = new Map<string, any>();
@@ -11,6 +15,8 @@ const db = vi.hoisted(() => {
   let nextBookingId = 1;
   let bookingCreateFails = false;
   let cancelRaceLoser = false;
+  let rejectInvalidId = false;
+  let txQueue: Promise<unknown> = Promise.resolve();
 
   const attachEvent = (booking: any) => ({
     ...booking,
@@ -22,6 +28,10 @@ const db = vi.hoisted(() => {
   const client = {
     event: {
       findUnique: async ({ where }: any) => {
+        if (rejectInvalidId) {
+          rejectInvalidId = false;
+          throw Object.assign(new Error("invalid uuid"), { code: "P2023" });
+        }
         const event = events.get(where.id);
         return event ? { ...event } : null;
       },
@@ -54,6 +64,10 @@ const db = vi.hoisted(() => {
     },
     booking: {
       findUnique: async ({ where }: any) => {
+        if (rejectInvalidId) {
+          rejectInvalidId = false;
+          throw Object.assign(new Error("invalid uuid"), { code: "P2023" });
+        }
         const booking = bookings.get(where.id);
         return booking ? attachEvent(booking) : null;
       },
@@ -100,28 +114,34 @@ const db = vi.hoisted(() => {
 
   const prisma = {
     ...client,
-    // Mirrors PostgreSQL transaction semantics: any throw restores the state.
-    $transaction: async (fn: any) => {
-      const eventSnapshot = [...events.entries()].map(([key, value]) => [
-        key,
-        { ...value },
-      ]);
-      const bookingSnapshot = [...bookings.entries()].map(([key, value]) => [
-        key,
-        { ...value },
-      ]);
-      const snapshotNextId = nextBookingId;
+    // Mirrors PostgreSQL transaction & row-lock semantics: serialized execution
+    // and full snapshot rollback on any thrown error.
+    $transaction: (fn: any) => {
+      const run = txQueue.then(async () => {
+        const eventSnapshot = [...events.entries()].map(([key, value]) => [
+          key,
+          { ...value },
+        ]);
+        const bookingSnapshot = [...bookings.entries()].map(([key, value]) => [
+          key,
+          { ...value },
+        ]);
+        const snapshotNextId = nextBookingId;
 
-      try {
-        return await fn(client);
-      } catch (error) {
-        events.clear();
-        bookings.clear();
-        for (const [key, value] of eventSnapshot) events.set(key, value);
-        for (const [key, value] of bookingSnapshot) bookings.set(key, value);
-        nextBookingId = snapshotNextId;
-        throw error;
-      }
+        try {
+          return await fn(client);
+        } catch (error) {
+          events.clear();
+          bookings.clear();
+          for (const [key, value] of eventSnapshot) events.set(key, value);
+          for (const [key, value] of bookingSnapshot) bookings.set(key, value);
+          nextBookingId = snapshotNextId;
+          throw error;
+        }
+      });
+
+      txQueue = run.catch(() => undefined);
+      return run;
     },
   };
 
@@ -135,12 +155,17 @@ const db = vi.hoisted(() => {
       nextBookingId = 1;
       bookingCreateFails = false;
       cancelRaceLoser = false;
+      rejectInvalidId = false;
+      txQueue = Promise.resolve();
     },
     failNextBookingCreate() {
       bookingCreateFails = true;
     },
     loseNextCancelRace() {
       cancelRaceLoser = true;
+    },
+    failNextInvalidId() {
+      rejectInvalidId = true;
     },
     seedEvent(overrides: any = {}) {
       const event = {
@@ -149,7 +174,7 @@ const db = vi.hoisted(() => {
         name: "City Symphony",
         venue: "Grand Hall",
         category: "Music",
-        startsAt: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+        startsAt: new Date("2027-01-18T12:00:00.000Z"),
         ticketPrice: "800.00",
         availableSeats: 10,
         ...overrides,
@@ -178,8 +203,8 @@ vi.mock("../src/config/prisma.js", () => ({
   getPrisma: () => db.prisma,
 }));
 
-const userOne = signAccessToken({ id: "user-1", role: "USER" });
-const userTwo = signAccessToken({ id: "user-2", role: "USER" });
+let userOne = "";
+let userTwo = "";
 
 function book(eventId: string, tickets: unknown, token = userOne) {
   return request(app)
@@ -195,7 +220,15 @@ function cancel(bookingId: string, token = userOne) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FIXED_NOW);
+  userOne = signAccessToken({ id: "user-1", role: "USER" });
+  userTwo = signAccessToken({ id: "user-2", role: "USER" });
   db.reset();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("POST /api/events/:id/book", () => {
@@ -239,7 +272,7 @@ describe("POST /api/events/:id/book", () => {
     expect([...db.bookings.values()][0].userId).toBe("user-1");
   });
 
-  it.each([0, -1, 1.5, "2", null])(
+  it.each([0, -1, 1.5, "2", null, 2_147_483_648])(
     "rejects an invalid ticket quantity (%s)",
     async (tickets) => {
       db.seedEvent({ availableSeats: 10 });
@@ -274,7 +307,7 @@ describe("POST /api/events/:id/book", () => {
   it("rejects a booking for an event that already started", async () => {
     db.seedEvent({
       availableSeats: 10,
-      startsAt: new Date(Date.now() - 60 * 60 * 1000),
+      startsAt: PAST_START,
     });
 
     const response = await book("evt-1", 1);
@@ -282,6 +315,16 @@ describe("POST /api/events/:id/book", () => {
     expect(response.status).toBe(409);
     expect(response.body.error.message).toBe("Event has already started");
     expect(db.events.get("evt-1")?.availableSeats).toBe(10);
+  });
+
+  it("returns 400 for an invalid event id format (P2023)", async () => {
+    db.failNextInvalidId();
+
+    const response = await book("not-a-uuid", 1);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toBe("Invalid event id");
+    expect(db.bookings.size).toBe(0);
   });
 
   it("allows booking exactly the remaining seats", async () => {
@@ -311,11 +354,13 @@ describe("POST /api/events/:id/book", () => {
   it("prevents overselling across competing bookings", async () => {
     db.seedEvent({ availableSeats: 3 });
 
-    const first = await book("evt-1", 2, userOne);
-    const second = await book("evt-1", 2, userTwo);
+    const [first, second] = await Promise.all([
+      book("evt-1", 2, userOne),
+      book("evt-1", 2, userTwo),
+    ]);
 
-    expect(first.status).toBe(201);
-    expect(second.status).toBe(409);
+    const statuses = [first.status, second.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([201, 409]);
     expect(db.events.get("evt-1")?.availableSeats).toBe(1);
     expect(db.bookings.size).toBe(1);
   });
@@ -450,7 +495,7 @@ describe("POST /api/bookings/:id/cancel", () => {
     db.seedEvent({ availableSeats: 10 });
     const booking = await book("evt-1", 2);
 
-    db.events.get("evt-1")!.startsAt = new Date(Date.now() - 60 * 1000);
+    db.events.get("evt-1")!.startsAt = PAST_START;
 
     const response = await cancel(booking.body.data.id);
 
@@ -458,6 +503,29 @@ describe("POST /api/bookings/:id/cancel", () => {
     expect(response.body.error.message).toBe("Event has already started");
     expect(db.bookings.get(booking.body.data.id)?.status).toBe("CONFIRMED");
     expect(db.events.get("evt-1")?.availableSeats).toBe(8);
+  });
+
+  it("restores seats exactly once on concurrent cancellation requests", async () => {
+    db.seedEvent({ availableSeats: 10 });
+    const booking = await book("evt-1", 3);
+
+    const [first, second] = await Promise.all([
+      cancel(booking.body.data.id),
+      cancel(booking.body.data.id),
+    ]);
+
+    const statuses = [first.status, second.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([200, 409]);
+    expect(db.events.get("evt-1")?.availableSeats).toBe(10);
+  });
+
+  it("returns 400 for an invalid booking id format (P2023)", async () => {
+    db.failNextInvalidId();
+
+    const response = await cancel("not-a-uuid");
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toBe("Invalid booking id");
   });
 
   it("restores seats exactly once on repeated cancellation", async () => {

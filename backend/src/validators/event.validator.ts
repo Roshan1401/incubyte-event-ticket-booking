@@ -40,6 +40,7 @@ const LIMITS = {
 
 const EVENT_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const MONEY_PATTERN = /^\d+(\.\d{1,2})?$/;
+const MAX_PG_INT = 2_147_483_647;
 
 function parseMoney(value: unknown, allowZero: boolean): string | null {
   let raw: string;
@@ -83,7 +84,12 @@ function parseDate(value: unknown): Date | null {
 }
 
 function parseSeats(value: unknown): number | null {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > MAX_PG_INT
+  ) {
     return null;
   }
 
@@ -238,7 +244,12 @@ export function validateAddSeats(
   const input = asRecord(body);
   const seats = input.seats;
 
-  if (typeof seats !== "number" || !Number.isInteger(seats) || seats <= 0) {
+  if (
+    typeof seats !== "number" ||
+    !Number.isInteger(seats) ||
+    seats <= 0 ||
+    seats > MAX_PG_INT
+  ) {
     return {
       success: false,
       errors: { seats: "Seats must be a positive integer" },

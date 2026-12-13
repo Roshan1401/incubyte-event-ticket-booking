@@ -142,7 +142,7 @@ describe("POST /api/events (create)", () => {
     },
   );
 
-  it.each([-1, 1.5, "10", null])(
+  it.each([-1, 1.5, "10", null, 2_147_483_648])(
     "rejects invalid seat counts (%s)",
     async (availableSeats) => {
       const response = await asAdmin("post", "/api/events", {
@@ -353,6 +353,19 @@ describe("PUT /api/events/:id (update)", () => {
     expect(response.status).toBe(400);
     expect(response.body.error.details.body).toBeDefined();
   });
+
+  it("returns 400 for an invalid event id format (P2023)", async () => {
+    db.event.update.mockRejectedValueOnce(
+      Object.assign(new Error("invalid uuid"), { code: "P2023" }),
+    );
+
+    const response = await asAdmin("put", "/api/events/not-a-uuid", {
+      name: "Updated Symphony",
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toBe("Invalid event id");
+  });
 });
 
 describe("DELETE /api/events/:id", () => {
@@ -384,6 +397,18 @@ describe("DELETE /api/events/:id", () => {
     expect(response.status).toBe(404);
     expect(db.event.delete).not.toHaveBeenCalled();
   });
+
+  it("returns 400 for an invalid event id format (P2023)", async () => {
+    db.event.findUnique.mockRejectedValueOnce(
+      Object.assign(new Error("invalid uuid"), { code: "P2023" }),
+    );
+
+    const response = await asAdmin("delete", "/api/events/not-a-uuid");
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toBe("Invalid event id");
+    expect(db.event.delete).not.toHaveBeenCalled();
+  });
 });
 
 describe("POST /api/events/:id/add-seats", () => {
@@ -407,7 +432,7 @@ describe("POST /api/events/:id/add-seats", () => {
     });
   });
 
-  it.each([0, -1, 1.5, "5", null])(
+  it.each([0, -1, 1.5, "5", null, 2_147_483_648])(
     "rejects an invalid seat amount (%s)",
     async (seats) => {
       const response = await asAdmin(
@@ -434,5 +459,20 @@ describe("POST /api/events/:id/add-seats", () => {
     );
 
     expect(response.status).toBe(404);
+  });
+
+  it("returns 400 for an invalid event id format (P2023)", async () => {
+    db.event.update.mockRejectedValueOnce(
+      Object.assign(new Error("invalid uuid"), { code: "P2023" }),
+    );
+
+    const response = await asAdmin(
+      "post",
+      "/api/events/not-a-uuid/add-seats",
+      { seats: 5 },
+    );
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toBe("Invalid event id");
   });
 });

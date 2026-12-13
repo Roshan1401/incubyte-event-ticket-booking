@@ -2,6 +2,7 @@ import { compare, hash } from "bcryptjs";
 import { getPrisma } from "../config/prisma.js";
 import { AppError } from "../errors/app-error.js";
 import type { UserRole } from "../generated/prisma/enums.js";
+import { isUniqueConstraintError } from "../utils/prisma-errors.js";
 import type {
   LoginInput,
   RegisterInput,
@@ -91,13 +92,4 @@ export async function authenticateUser(
     role: user.role,
     createdAt: user.createdAt,
   };
-}
-
-function isUniqueConstraintError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "P2002"
-  );
 }

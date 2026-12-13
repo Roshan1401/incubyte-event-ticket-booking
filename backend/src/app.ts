@@ -9,8 +9,11 @@ import { errorHandler } from "./middleware/error.middleware.js";
 
 export function createApp() {
   const app = express();
+  app.disable("x-powered-by");
 
-  const frontendOrigin = process.env.FRONTEND_ORIGIN ?? "http://localhost:5173";
+  const frontendOrigin = (
+    process.env.FRONTEND_ORIGIN ?? "http://localhost:5173"
+  ).replace(/\/$/, "");
   app.use(cors({ origin: frontendOrigin }));
 
   app.use(express.json());

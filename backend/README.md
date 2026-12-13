@@ -23,7 +23,7 @@ Copy `.env.example` to `.env` and fill in local values. Never commit `.env`.
 ### Prisma 7 configuration
 
 - Prisma CLI and Client are pinned to the same major/minor (**7.10.1**).
-- `prisma/prisma7.config.ts` is the Prisma 7 programmatic config. It loads `.env`
+- `prisma7.config.ts` is the Prisma 7 programmatic config. It loads `.env`
   (via `dotenv/config`) and supplies the datasource URL from `DATABASE_URL`, so
   no credentials live in `schema.prisma`.
 - In Prisma 7 a **driver adapter** is required for the JavaScript client to

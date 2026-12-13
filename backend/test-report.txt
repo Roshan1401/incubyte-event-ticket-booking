@@ -1,0 +1,158 @@
+TEST REPORT — Backend automated test suite
+Project: Incubyte Event Ticket Booking System
+Date: 2026-12-13
+Command: npx vitest run --reporter=verbose --silent
+Runner: Vitest 5.1.2
+Working directory: backend/
+
+Summary (actual output):
+  Test Files  7 passed (7)
+  Tests       119 passed (119)
+  Failed      0
+  Skipped     0
+
+Scope and test type:
+- All 7 suites are API/unit tests run through Supertest against the Express app.
+- Prisma is replaced with an in-memory fake via vi.mock("../src/config/prisma.js").
+- No test connects to PostgreSQL, runs migrations, seeds the database, or writes to the development database.
+- The fake $transaction in tests/bookings.test.ts serializes concurrent transactions and snapshots/restores state to model rollback and row-level locking. This validates application transaction logic, not real PostgreSQL isolation or locking behaviour.
+
+NOT VERIFIED by this report:
+- Real PostgreSQL transaction isolation, row locking and concurrent oversell behaviour.
+- Real database constraint failures (P2002/P2003/P2023/P2025 are simulated).
+- Database migrations and seed execution.
+- Any end-to-end browser journey.
+
+Known limitations:
+- These results prove mocked-Prisma API behaviour only.
+- PostgreSQL-level concurrency and rollback are implemented in the production services but were not executed against a live database.
+
+Full test output follows.
+
+
+ RUN  v5.1.2 C:/Users/roshan/coding/incubyte-assignment/backend
+
+ ✓ tests/error-handling.test.ts > central error handler > returns 500 for unexpected errors without leaking details 85ms
+ ✓ tests/error-handling.test.ts > central error handler > uses the status and message of AppError instances 16ms
+ ✓ tests/admin-authorization.test.ts > post /api/events > rejects an unauthenticated request with 401 122ms
+ ✓ tests/admin-authorization.test.ts > post /api/events > rejects an authenticated USER with 403 15ms
+ ✓ tests/admin-authorization.test.ts > post /api/events > lets an authenticated ADMIN pass authorization 14ms
+ ✓ tests/admin-authorization.test.ts > put /api/events/evt-1 > rejects an unauthenticated request with 401 11ms
+ ✓ tests/admin-authorization.test.ts > put /api/events/evt-1 > rejects an authenticated USER with 403 11ms
+ ✓ tests/admin-authorization.test.ts > put /api/events/evt-1 > lets an authenticated ADMIN pass authorization 10ms
+ ✓ tests/admin-authorization.test.ts > delete /api/events/evt-1 > rejects an unauthenticated request with 401 7ms
+ ✓ tests/admin-authorization.test.ts > delete /api/events/evt-1 > rejects an authenticated USER with 403 9ms
+ ✓ tests/admin-authorization.test.ts > delete /api/events/evt-1 > lets an authenticated ADMIN pass authorization 10ms
+ ✓ tests/admin-authorization.test.ts > post /api/events/evt-1/add-seats > rejects an unauthenticated request with 401 11ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > books one ticket, stores a price snapshot and decrements seats 131ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > books multiple tickets and multiplies the stored total 16ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > uses the authenticated user id, not a client-supplied one 14ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > rejects an invalid ticket quantity (0) 13ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > rejects an invalid ticket quantity (-1) 12ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > rejects an invalid ticket quantity (1.5) 9ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > rejects an invalid ticket quantity (2) 13ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > rejects an invalid ticket quantity (null) 9ms
+ ✓ tests/events.test.ts > POST /api/events (create) > creates an event as an admin and normalises the price 124ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects a request with missing required fields 17ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects an invalid start date (not-a-date) 14ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects an invalid start date (2027-13-45) 11ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects an invalid start date (12345) 10ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects a non-positive or invalid price (0) 9ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects a non-positive or invalid price (-5) 11ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects a non-positive or invalid price (abc) 8ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects a non-positive or invalid price () 9ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects invalid seat counts (-1) 11ms
+ ✓ tests/admin-authorization.test.ts > post /api/events/evt-1/add-seats > rejects an authenticated USER with 403 9ms
+ ✓ tests/admin-authorization.test.ts > post /api/events/evt-1/add-seats > lets an authenticated ADMIN pass authorization 10ms
+ ✓ tests/admin-authorization.test.ts > admin authorization edge cases > rejects an invalid token with 401 before checking the role 8ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > rejects an invalid ticket quantity (2147483648) 11ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > rejects a booking for more seats than remain 12ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > returns 404 for a missing event 9ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > rejects a booking for an event that already started 8ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > returns 400 for an invalid event id format (P2023) 11ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > allows booking exactly the remaining seats 9ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > rolls back the seat decrement when booking creation fails 10ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > prevents overselling across competing bookings 13ms
+ ✓ tests/bookings.test.ts > POST /api/events/:id/book > rejects an unauthenticated booking 7ms
+ ✓ tests/bookings.test.ts > GET /api/bookings/me > returns an empty history when the user has no bookings 7ms
+ ✓ tests/bookings.test.ts > GET /api/bookings/me > returns only the authenticated user's bookings 8ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects invalid seat counts (1.5) 8ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects invalid seat counts (10) 8ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects invalid seat counts (null) 8ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects invalid seat counts (2147483648) 9ms
+ ✓ tests/events.test.ts > POST /api/events (create) > rejects a duplicate event code with 409 8ms
+ ✓ tests/events.test.ts > GET /api/events (upcoming) > returns upcoming events sorted by start date 11ms
+ ✓ tests/events.test.ts > GET /api/events (upcoming) > queries only events that start in the future 6ms
+ ✓ tests/events.test.ts > GET /api/events (upcoming) > returns an empty array when no upcoming events exist 5ms
+ ✓ tests/events.test.ts > GET /api/events/search > applies case-insensitive text filter name=rock 7ms
+ ✓ tests/events.test.ts > GET /api/events/search > applies case-insensitive text filter venue=hall 5ms
+ ✓ tests/events.test.ts > GET /api/events/search > applies a case-insensitive category filter 6ms
+ ✓ tests/events.test.ts > GET /api/events/search > applies a from date filter 5ms
+ ✓ tests/events.test.ts > GET /api/events/search > applies a to date filter 6ms
+ ✓ tests/events.test.ts > GET /api/events/search > applies price range filters 6ms
+ ✓ tests/registration.test.ts > POST /api/auth/register > registers a user successfully 255ms
+ ✓ tests/bookings.test.ts > GET /api/bookings/me > sorts bookings newest first and includes the event summary 9ms
+ ✓ tests/bookings.test.ts > GET /api/bookings/me > keeps the historical total price after the event price changes 14ms
+ ✓ tests/bookings.test.ts > GET /api/bookings/me > rejects an unauthenticated history request 5ms
+ ✓ tests/bookings.test.ts > POST /api/bookings/:id/cancel > cancels the owner's booking and restores the seats 13ms
+ ✓ tests/bookings.test.ts > POST /api/bookings/:id/cancel > forbids another user from cancelling the booking 11ms
+ ✓ tests/bookings.test.ts > POST /api/bookings/:id/cancel > rejects cancelling an already cancelled booking 17ms
+ ✓ tests/bookings.test.ts > POST /api/bookings/:id/cancel > rejects cancellation after the event has started 12ms
+ ✓ tests/bookings.test.ts > POST /api/bookings/:id/cancel > restores seats exactly once on concurrent cancellation requests 23ms
+ ✓ tests/login.test.ts > POST /api/auth/login > logs a user in and returns a token 207ms
+ ✓ tests/events.test.ts > GET /api/events/search > combines all supplied filters with AND semantics 7ms
+ ✓ tests/events.test.ts > GET /api/events/search > rejects a malformed date 6ms
+ ✓ tests/events.test.ts > GET /api/events/search > rejects a reversed date range 5ms
+ ✓ tests/events.test.ts > GET /api/events/search > rejects malformed prices and reversed price ranges 11ms
+ ✓ tests/events.test.ts > GET /api/events/search > returns an empty array when nothing matches 6ms
+ ✓ tests/events.test.ts > PUT /api/events/:id (update) > updates an event as an admin 6ms
+ ✓ tests/events.test.ts > PUT /api/events/:id (update) > returns 404 for a missing event 6ms
+ ✓ tests/events.test.ts > PUT /api/events/:id (update) > rejects a duplicate event code with 409 7ms
+ ✓ tests/events.test.ts > PUT /api/events/:id (update) > rejects an update without any event fields 6ms
+ ✓ tests/events.test.ts > PUT /api/events/:id (update) > returns 400 for an invalid event id format (P2023) 6ms
+ ✓ tests/events.test.ts > DELETE /api/events/:id > deletes an event that has no bookings 6ms
+ ✓ tests/events.test.ts > DELETE /api/events/:id > refuses to delete an event that has bookings 7ms
+ ✓ tests/events.test.ts > DELETE /api/events/:id > returns 404 for a missing event 6ms
+ ✓ tests/events.test.ts > DELETE /api/events/:id > returns 400 for an invalid event id format (P2023) 11ms
+ ✓ tests/events.test.ts > POST /api/events/:id/add-seats > adds seats and returns the updated availability 12ms
+ ✓ tests/bookings.test.ts > POST /api/bookings/:id/cancel > returns 400 for an invalid booking id format (P2023) 17ms
+ ✓ tests/bookings.test.ts > POST /api/bookings/:id/cancel > restores seats exactly once on repeated cancellation 17ms
+ ✓ tests/bookings.test.ts > POST /api/bookings/:id/cancel > does not restore seats when the conditional status update loses a race 6ms
+ ✓ tests/bookings.test.ts > POST /api/bookings/:id/cancel > returns 404 for a missing booking 6ms
+ ✓ tests/bookings.test.ts > POST /api/bookings/:id/cancel > rejects an unauthenticated cancellation 5ms
+ ✓ tests/events.test.ts > POST /api/events/:id/add-seats > rejects an invalid seat amount (0) 8ms
+ ✓ tests/events.test.ts > POST /api/events/:id/add-seats > rejects an invalid seat amount (-1) 7ms
+ ✓ tests/events.test.ts > POST /api/events/:id/add-seats > rejects an invalid seat amount (1.5) 6ms
+ ✓ tests/events.test.ts > POST /api/events/:id/add-seats > rejects an invalid seat amount (5) 6ms
+ ✓ tests/events.test.ts > POST /api/events/:id/add-seats > rejects an invalid seat amount (null) 4ms
+ ✓ tests/events.test.ts > POST /api/events/:id/add-seats > rejects an invalid seat amount (2147483648) 4ms
+ ✓ tests/events.test.ts > POST /api/events/:id/add-seats > returns 404 for a missing event 5ms
+ ✓ tests/events.test.ts > POST /api/events/:id/add-seats > returns 400 for an invalid event id format (P2023) 5ms
+ ✓ tests/registration.test.ts > POST /api/auth/register > trims the name and normalises the email to lowercase 110ms
+ ✓ tests/registration.test.ts > POST /api/auth/register > rejects a request with missing required fields 10ms
+ ✓ tests/registration.test.ts > POST /api/auth/register > rejects an invalid email address 8ms
+ ✓ tests/registration.test.ts > POST /api/auth/register > rejects an empty password 8ms
+ ✓ tests/registration.test.ts > POST /api/auth/register > rejects a weak password 9ms
+ ✓ tests/registration.test.ts > POST /api/auth/register > rejects a duplicate email without creating another user 7ms
+ ✓ tests/health.test.ts > GET /api/health > returns a success response 53ms
+ ✓ tests/health.test.ts > unknown endpoint > returns a consistent 404 error 9ms
+ ✓ tests/health.test.ts > invalid JSON payload > returns a consistent 400 error 39ms
+ ✓ tests/login.test.ts > POST /api/auth/login > normalises the email before looking the user up 119ms
+ ✓ tests/registration.test.ts > POST /api/auth/register > handles a duplicate-registration race through the unique constraint 110ms
+ ✓ tests/registration.test.ts > POST /api/auth/register > ignores a client-supplied role and always assigns USER 97ms
+ ✓ tests/login.test.ts > POST /api/auth/login > rejects an incorrect password with a generic error 104ms
+ ✓ tests/login.test.ts > POST /api/auth/login > rejects an unknown email with the same generic error 7ms
+ ✓ tests/login.test.ts > POST /api/auth/login > rejects a request with missing credentials 7ms
+ ✓ tests/login.test.ts > POST /api/auth/login > issues a token containing only the id, role and standard claims 95ms
+ ✓ tests/login.test.ts > GET /api/auth/me (authenticate middleware) > rejects a request without a token 6ms
+ ✓ tests/login.test.ts > GET /api/auth/me (authenticate middleware) > rejects a malformed authorization header 6ms
+ ✓ tests/login.test.ts > GET /api/auth/me (authenticate middleware) > rejects a token signed with a different secret 7ms
+ ✓ tests/login.test.ts > GET /api/auth/me (authenticate middleware) > rejects an expired token 6ms
+ ✓ tests/login.test.ts > GET /api/auth/me (authenticate middleware) > accepts a valid token and exposes the authenticated identity 94ms
+ ✓ tests/registration.test.ts > POST /api/auth/register > stores a bcrypt hash instead of the plaintext password 183ms
+ ✓ tests/registration.test.ts > POST /api/auth/register > never includes passwordHash in the response 91ms
+
+ Test Files  7 passed (7)
+      Tests  119 passed (119)
+   Start at  21:47:48
+   Duration  4.24s (import 77%, tests 14%, transform 8%)
