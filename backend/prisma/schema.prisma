@@ -1,16 +1,13 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
 
 generator client {
   provider = "prisma-client"
-  output   = "../generated/prisma"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
-  // The connection URL is supplied at runtime via prisma7.config.ts from the
-  // DATABASE_URL environment variable (loaded from .env). Keeping the URL out of
-  // this file avoids committing credentials.
+ 
 }
 
 enum UserRole {
@@ -44,7 +41,6 @@ model Event {
   availableSeats Int
   bookings      Booking[]
 
-  // Useful for listing upcoming events and browsing by category.
   @@index([startsAt])
   @@index([category])
 }
@@ -60,8 +56,6 @@ model Booking {
   user      User        @relation(fields: [userId], references: [id])
   event     Event       @relation(fields: [eventId], references: [id])
 
-  // Support lookups of a user's bookings and an event's bookings. Foreign keys
-  // are not automatically indexed by PostgreSQL, so these are intentional.
   @@index([userId])
   @@index([eventId])
 }

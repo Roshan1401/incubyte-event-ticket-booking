@@ -26,12 +26,12 @@ Copy `.env.example` to `.env` and fill in local values. Never commit `.env`.
   no credentials live in `schema.prisma`.
 - In Prisma 7 a **driver adapter** is required for the JavaScript client to
   connect directly to PostgreSQL. This project uses `@prisma/adapter-pg`.
-- The generated client is emitted to `generated/prisma` (git-ignored). Import it
-  from there rather than `@prisma/client`:
+- The generated client is emitted to `src/generated/prisma` (git-ignored). Import
+  it from there rather than `@prisma/client`:
 
 ```ts
 import "dotenv/config";
-import { PrismaClient } from "../generated/prisma/client.js";
+import { PrismaClient } from "./generated/prisma/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 const prisma = new PrismaClient({

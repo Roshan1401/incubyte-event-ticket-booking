@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import healthRouter from "./routes/health.routes.js";
+import authRouter from "./routes/auth.routes.js";
 import { notFoundHandler } from "./middleware/not-found.middleware.js";
 import { errorHandler } from "./middleware/error.middleware.js";
 
@@ -13,6 +14,7 @@ export function createApp() {
   app.use(express.json());
 
   app.use("/api", healthRouter);
+  app.use("/api/auth", authRouter);
 
   // Order matters: unmatched routes become 404s, then every error funnels here.
   app.use(notFoundHandler);
